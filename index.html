@@ -493,25 +493,30 @@ if(fav)fav.insertAdjacentHTML('beforebegin','<p class="muted">Favorites and Top 
  // R2-only regular radio catalog test. Supabase remains for auth, voting, LIVE and submissions.
  const R2_BASE='https://pub-82322f7a373846a780e139b65b50da8a.r2.dev/';
  const R2_RADIO_SONGS=[
-  ['Beers Up, Whisky Down','Beers Up, Whisky Down .mp3'],
-  ['Down Thy Path','Down Thy Path .mp3'],
-  ["I Only Love You When You're Gone",'I only love you when your gone .mp3'],
+  ['Beers Up, Whisky Down','Beers Up, Whisky Down .mp3','Sir Woodbury','Country','a7ed8a12-58f5-4636-b2ac-3d3f164c2cc1'],
+  ['Down Thy Path','Down Thy Path .mp3','Sir Woodbury','Country','b96fa16f-405e-4c2b-b127-14028c298a7c'],
+  ["I Only Love You When You're Gone",'I only love you when your gone .mp3','Sir Woodbury','Country','cf853b9d-b223-4a0c-9c2b-fb19c7c14465'],
   ['In My Skin (Country Mix)','In My Skin (Country Mix).mp3'],
   ['Ridden Shotgun','Ridden Shotgun.mp3'],
   ['Christmas Around the World (Remastered)','Christmas Around the World (Remastered).mp3'],
-  ['This Menopause Thing','This Menopause Thing .mp3'],
-  ['Throw Your Stones','Throw Your Stones.mp3']
+  ['This Menopause Thing','This Menopause Thing .mp3','Sir Woodbury','Country','3c899282-7373-4596-951a-40b7cd4368e5'],
+  ['Throw Your Stones','Throw Your Stones.mp3','Sir Woodbury','Country','bc35a933-70d7-4f74-b5f4-59a4f438cbf3'],
+  ["Girl Of My Dreams", "fc20f52a-8248-4665-b18f-fc92a1e9147b.mp3", "Joe Cello", "Rock", "6c6b0c77-4d34-4f54-9988-fd15c4a9dfa8"],
+  ["Climbing Through The Looking Glass", "89e43287-cd0a-40e0-a1fe-25a191d6bf2b.mp3", "Joe Cello", "Pop", "4bec7c15-222e-4a00-a8ef-c3afbc13151e"],
+  ["Eternity", "5be41116-c3cb-4b41-bac9-4bb413331188.mp3", "Joe Cello", "Rock", "bcfaa270-7563-4a91-a8b4-cb1229d57358"],
+  ["Seen Through Our Eyes", "d10f4303-f320-4f8e-9a14-caa9f2f85a6a.mp3", "Joe Cello", "Other", "f924b875-d737-4eb3-a8f4-c32bac656600"],
+  ["The Cut", "f85a4c73-732c-48bf-9f0f-7e83175b1d9a.mp3", "Joe Cello", "Rock", "bc733dec-0cf1-437a-be51-4e105cc6c76d"]
  ];
  // Exact R2-only LIVE music catalog; independent of Supabase song rows.
  window.swrR2Music={
-  songs:R2_RADIO_SONGS.map(([title,filename],i)=>({id:'r2-live-'+i,title,artist:'Sir Woodbury',status:'approved',url:R2_BASE+encodeURIComponent(filename)})),
+  songs:R2_RADIO_SONGS.map(([title,filename,artist='Sir Woodbury',genre='Country',songId],i)=>({id:songId||'r2-live-'+i,title,artist,status:'approved',url:R2_BASE+encodeURIComponent(filename)})),
   url(title){return this.songs.find(s=>s.title.toLowerCase()===String(title||'').toLowerCase())?.url||null;}
  };
  const HOLIDAY_TRACKS={'Christmas Around the World (Remastered)':'Christmas'};
  const HOLIDAYS=['Christmas','Thanksgiving','Easter','Halloween','New Year'];
  async function refreshCatalog(){
-  const fresh=R2_RADIO_SONGS.filter(([title])=>!HOLIDAY_TRACKS[title] || localStorage.getItem('swrHoliday_'+HOLIDAY_TRACKS[title])==='true').map(([title,filename],i)=>({
-   id:'r2-radio-'+i,title,artist:'Sir Woodbury',genre:HOLIDAY_TRACKS[title]?'Holiday / '+HOLIDAY_TRACKS[title]:'Country',
+  const fresh=R2_RADIO_SONGS.filter(([title])=>!HOLIDAY_TRACKS[title] || localStorage.getItem('swrHoliday_'+HOLIDAY_TRACKS[title])==='true').map(([title,filename,artist='Sir Woodbury',genre='Country',songId],i)=>({
+   id:songId||'r2-radio-'+i,title,artist,genre:HOLIDAY_TRACKS[title]?'Holiday / '+HOLIDAY_TRACKS[title]:genre,
    in_rotation:true,url:R2_BASE+encodeURIComponent(filename)
   }));
   const current=tracks[index]?.id;
@@ -1811,7 +1816,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
    if(host||busy||manuallyLeft||!document.documentElement.classList.contains('swr-authenticated'))return;
    if(!room){connect(false);return;}
    checkLivePresence();
-   if(!broadcastDetected&&Date.now()-listenerConnectedAt>14000&&Date.now()-lastReconnectAt>14000){
+   if(!broadcastDetected&&Date.now()-listenerConnectedAt>120000&&Date.now()-lastReconnectAt>120000){
      lastReconnectAt=Date.now();busy=true;
      try{const stale=room;room=null;await stale.disconnect();$('swrRemoteAudio').replaceChildren();}
      catch(e){console.warn('LIVE listener reconnect',e);}
@@ -1897,7 +1902,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
     if(!r2Url)throw Error('Pending song is not on R2. Supabase music playback is disabled.');
     if(!musicSource){musicSource=mixContext.createMediaElementSource(musicAudio);musicSource.connect(musicGain);}
     await mixContext.resume();musicAudio.pause();musicAudio.src=r2Url;
-    await musicAudio.play();musicStatus.textContent='🔴 LIVE REVIEW — '+song.title+' (not in rotation)';publishLiveTrack({title:song.title,artist:'Sir Woodbury'});
+    await musicAudio.play();musicStatus.textContent='🔴 LIVE REVIEW — '+song.title+' (not in rotation)';publishLiveTrack({title:song.title,artist:window.swrR2Music.songs.find(t=>t.id===song.id)?.artist||'Sir Woodbury'});
   };
   window.swrStopReviewLive=()=>stopLiveMusic();
   $('swrLiveMusicRefresh').onclick=loadApprovedMusic;
@@ -2555,15 +2560,15 @@ html.swr-authenticated.swr-is-owner:has(#live.active) #swrAdManagerBtn{display:b
      }
      if(!ads.length)throw Error('No readable active commercial');
      const ad=ads[rotation++%ads.length];
-     const signed=await client.storage.from('commercial-audio').createSignedUrl(ad.audio_path,180);
-     if(signed.error||!signed.data?.signedUrl)throw signed.error||Error('No audio URL');
+     const cloudAdUrl='https://pub-82322f7a373846a780e139b65b50da8a.r2.dev/ads/Sir%20Woodbury%20Radio.mp3';
+
      if(!eligible())return restore();
      oldTitle=title?.textContent||'';oldArtist=artist?.textContent||'';
      adRunning=true;
      if(title)title.textContent='📢 Commercial break';
      if(artist)artist.textContent=(ad.business_name||'Advertiser')+' • TEST • NOT BILLABLE';
      setStatus('📢 COMMERCIAL PLAYING • TEST MODE');
-     commercial.src=signed.data.signedUrl;
+     commercial.src=cloudAdUrl;
      // Recover if the MP3 stalls or the browser never sends an ended event.
      watchdog=setTimeout(finishBreak,120000);
      await commercial.play();
