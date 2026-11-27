@@ -534,7 +534,20 @@ if(fav)fav.insertAdjacentHTML('beforebegin','<p class="muted">Favorites and Top 
   try{renderSongs();}catch(e){console.warn('Song list:',e);}
   try{renderS3();}catch(e){console.warn('Chart UI:',e);}
   message.textContent='R2 TEST: '+fresh.length+' rotation tracks. Holiday songs remain stored when switched off.';
+  void syncCatalogGenres();
  }
+ async function syncCatalogGenres(){
+  try{
+   const ids=R2_RADIO_SONGS.map(row=>row[4]).filter(Boolean);
+   const {data,error}=await catalogClient.from('songs').select('id,genre').in('id',ids).eq('status','approved');
+   if(error)throw error;
+   const genres=new Map((data||[]).map(row=>[row.id,row.genre]));
+   for(const t of tracks){if(!HOLIDAY_TRACKS[t.title] && genres.get(t.id))t.genre=genres.get(t.id);}
+   renderSongs();
+   if(index>=0 && tracks[index])document.getElementById('nowArtist').textContent=tracks[index].artist+' • '+tracks[index].genre;
+  }catch(e){console.warn('R2 genre metadata unavailable:',e);}
+ }
+ document.querySelector('[data-tab="discover"]').addEventListener('click',syncCatalogGenres);
  // Test-only holiday genre and seasonal rotation switches (local to this browser).
  const seasonal=document.createElement('div');
  seasonal.style.cssText='margin:12px 0;padding:12px;border:1px solid #675057;border-radius:8px;color:#fff;font-size:14px';
