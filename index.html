@@ -493,7 +493,7 @@ if(fav)fav.insertAdjacentHTML('beforebegin','<p class="muted">Favorites and Top 
   if(submitButton.disabled)return;
   submitButton.disabled=true;
   try{
-   if(location.origin!=='http://localhost:8080')throw Error('Open this test using http://localhost:8080.');
+
    const user=await session();
    const {data:profile,error:profileError}=await db.from('profiles').select('role').eq('id',user.id).single();
    if(profileError)throw profileError;
@@ -544,7 +544,7 @@ if(fav)fav.insertAdjacentHTML('beforebegin','<p class="muted">Favorites and Top 
     preview.onclick=async()=>{
      preview.disabled=true;previewStatus.textContent='Loading private MP3…';
      try{
-      if(location.origin!=='http://localhost:8080')throw Error('Use localhost:8080.');
+
       const {data,error}=await db.auth.getSession();if(error||!data.session?.access_token)throw Error('Sign in required.');
       const response=await fetch('https://sir-woodbury-uploads.mcr-brandonw.workers.dev/preview-song?id='+encodeURIComponent(song.id),{headers:{Authorization:'Bearer '+data.session.access_token},cache:'no-store'});
       if(!response.ok)throw Error((await response.text())+' (HTTP '+response.status+')');
