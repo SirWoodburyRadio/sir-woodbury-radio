@@ -156,7 +156,7 @@ html.swr-authenticated.swr-broadcast-active:not(.swr-is-owner):has(#home.active)
  <div class="panel" id="liveDJPanel" hidden><h2>🎙️ Private DJ voting controls</h2><p class="muted">First screen submissions in Review. Select a screened song here, then open voting when you say “VOTE NOW!”</p><label for="liveDJSelect">Song for LIVE voting — approved or pending review</label><select id="liveDJSelect"><option value="">Select a song</option></select><div class="live-control"><button id="liveStageSong">🎵 Stage Song</button><button id="liveOpenVote" class="primary">🗳️ OPEN VOTING</button><button id="liveCloseVote">🔒 CLOSE VOTING</button></div><p id="liveDJStatus" class="muted"></p><p id="liveDJTally" class="muted">Results appear here.</p><p class="muted">This controls voting only. Actual live audio broadcasting is not yet connected.</p></div>
 </section>
 <section id="manageUsers"><div class="panel"><h2>Manage Users</h2><p class="muted">Owner only · Read-only account list</p><button id="swrUsersRefresh">Refresh users</button><label for="swrUsersSearch">Search this page</label><input id="swrUsersSearch" placeholder="Email, name or role"><p id="swrUsersStatus" role="status"></p><div id="swrUsersList"></div><div class="row"><button id="swrUsersPrev" disabled>Previous</button><button id="swrUsersNext" disabled>Next</button></div></div></section></main><div class="footer">© Sir Woodbury Radio • Studio 74 prototype • Made for independent music</div><script>
-const $=id=>document.getElementById(id);let tracks=[],pending=[],index=-1,shuffle=false,stream=null,micEnabled=false;let playbackMode='station';const player=$('player');function switchTab(id){if(id==='submit'&&!document.documentElement.classList.contains('swr-can-submit'))id='account';if(!document.documentElement.classList.contains('swr-authenticated')&&!['account','home'].includes(id))id='account';if(document.documentElement.classList.contains('swr-is-owner')){const ownerRadio=document.getElementById('player');if(ownerRadio)ownerRadio.muted=['live','admin','review','studio','manageUsers'].includes(id)||document.documentElement.classList.contains('swr-broadcast-active');}document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));}document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>switchTab(b.dataset.go));function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}function addSong(title,artist,genre,file){tracks.push({title,artist,genre,file,url:URL.createObjectURL(file)});saveRecord("tracks",{title,artist,genre,file});renderSongs();if(index<0)load(0,false);}function load(i,autoplay=true,mode='on-demand'){if(!document.documentElement.classList.contains('swr-authenticated'))return;if(!tracks.length)return;playbackMode=mode;index=(i+tracks.length)%tracks.length;const t=tracks[index];player.src=t.url;$('nowTitle').textContent=t.title;$('nowArtist').textContent=t.artist+' • '+t.genre;if(autoplay)player.play().catch(()=>{});}function next(){if(!tracks.length)return;let i=shuffle?Math.floor(Math.random()*tracks.length):(index+1)%tracks.length;load(i,true,'station');}player.addEventListener('ended',()=>{if(playbackMode!=='station'){playbackMode='on-demand';updatePlaybackUI();}});$('nextBtn').onclick=next;$('playBtn').onclick=()=>{if(!tracks.length){switchTab('studio');alert('Add an audio file to start your station.');return;}if(index<0)load(0,false,'station');else if(playbackMode!=='station'){next();return;}player.paused?player.play().catch(()=>{}):player.pause();};$('shuffleBtn').onclick=()=>{shuffle=!shuffle;$('shuffleBtn').textContent='🔀 Shuffle: '+(shuffle?'On':'Off')};function renderSongs(){let q=$('search').value.toLowerCase(),g=$('genre').value;let found=tracks.map((t,i)=>({...t,i})).filter(t=>(t.title+' '+t.artist+' '+t.genre).toLowerCase().includes(q)&&(!g||g===t.genre));$('trackList').innerHTML=found.length?found.map(t=>`<div class="track"><div class="cover">🎵</div><div class="grow"><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(t.artist)} · ${escapeHtml(t.genre)}</small></div><button data-play="${t.i}">▶</button></div>`).join(''):'<p>No songs here yet. Add some in My Studio!</p>';$('trackList').querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{load(Number(b.dataset.play),true,'on-demand');switchTab('radio')});}$('search').oninput=renderSongs;$('genre').onchange=renderSongs;renderSongs();$('addTrack').onclick=()=>{let file=$('addFile').files[0],title=$('addTitle').value.trim(),artist=$('addArtist').value.trim();if(!file||!title||!artist){$('addStatus').textContent='Please enter title, artist, and choose an audio file.';return;}addSong(title,artist,$('addGenre').value,file);$('addStatus').textContent='✓ Added to station rotation!';$('addFile').value='';$('addTitle').value='';};async function startDevices(){if(!navigator.mediaDevices?.getUserMedia){throw Error('Camera and mic need HTTPS or localhost in a supported browser.')}if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({video:true,audio:micEnabled});$('camera').srcObject=stream;$('camera').classList.remove('hide');$('cameraPlaceholder').classList.add('hide');$('cameraBtn').textContent='Turn Camera Off';$('deviceStatus').textContent=micEnabled?'Camera and microphone preview active.':'Camera preview active; mic off.';}$('cameraBtn').onclick=async()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').srcObject=null;$('camera').classList.add('hide');$('cameraPlaceholder').classList.remove('hide');$('cameraBtn').textContent='Turn Camera On';$('deviceStatus').textContent='Devices are off.';}else try{await startDevices()}catch(e){$('deviceStatus').textContent=e.message;}};$('micBtn').onclick=async()=>{micEnabled=!micEnabled;$('micBtn').textContent=micEnabled?'🎤 Mic Enabled':'🎤 Enable Mic';if(stream)try{await startDevices()}catch(e){$('deviceStatus').textContent=e.message;}else $('deviceStatus').textContent=micEnabled?'Mic requested; turn on camera to preview.':'Devices are off.';};$('previewShow').onclick=()=>{$('showBanner').textContent='🎙️ '+$('showTitle').value+' — '+($('guestName').value?'Featuring '+$('guestName').value:'Solo host')+' (preview, not broadcasting)';};// IndexedDB keeps uploaded demo audio on this device, even after refresh.
+const $=id=>document.getElementById(id);let tracks=[],pending=[],index=-1,shuffle=false,stream=null,micEnabled=false;let playbackMode='station';const player=$('player');function switchTab(id){if(id==='submit'&&!document.documentElement.classList.contains('swr-can-submit'))id='account';if(!document.documentElement.classList.contains('swr-authenticated')&&!['account','home'].includes(id))id='account';if(document.documentElement.classList.contains('swr-is-owner')){const ownerRadio=document.getElementById('player');if(ownerRadio)ownerRadio.muted=['live','admin','review','studio','manageUsers'].includes(id)||document.documentElement.classList.contains('swr-broadcast-active');}document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));document.dispatchEvent(new CustomEvent('swr-tab-changed',{detail:id}));}document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>switchTab(b.dataset.go));function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}function addSong(title,artist,genre,file){tracks.push({title,artist,genre,file,url:URL.createObjectURL(file)});saveRecord("tracks",{title,artist,genre,file});renderSongs();if(index<0)load(0,false);}function load(i,autoplay=true,mode='on-demand'){if(!document.documentElement.classList.contains('swr-authenticated'))return;if(!tracks.length)return;playbackMode=mode;index=(i+tracks.length)%tracks.length;const t=tracks[index];player.src=t.url;$('nowTitle').textContent=t.title;$('nowArtist').textContent=t.artist+' • '+t.genre;if(autoplay)player.play().catch(()=>{});}function next(){if(!tracks.length)return;let i=shuffle?Math.floor(Math.random()*tracks.length):(index+1)%tracks.length;load(i,true,'station');}player.addEventListener('ended',()=>{if(playbackMode!=='station'){playbackMode='on-demand';updatePlaybackUI();}});$('nextBtn').onclick=next;$('playBtn').onclick=()=>{if(!tracks.length){switchTab('studio');alert('Add an audio file to start your station.');return;}if(index<0)load(0,false,'station');else if(playbackMode!=='station'){next();return;}player.paused?player.play().catch(()=>{}):player.pause();};$('shuffleBtn').onclick=()=>{shuffle=!shuffle;$('shuffleBtn').textContent='🔀 Shuffle: '+(shuffle?'On':'Off')};function renderSongs(){let q=$('search').value.toLowerCase(),g=$('genre').value;let found=tracks.map((t,i)=>({...t,i})).filter(t=>(t.title+' '+t.artist+' '+t.genre).toLowerCase().includes(q)&&(!g||g===t.genre));$('trackList').innerHTML=found.length?found.map(t=>`<div class="track"><div class="cover">🎵</div><div class="grow"><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(t.artist)} · ${escapeHtml(t.genre)}</small></div><button data-play="${t.i}">▶</button></div>`).join(''):'<p>No songs here yet. Add some in My Studio!</p>';$('trackList').querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{load(Number(b.dataset.play),true,'on-demand');switchTab('radio')});}$('search').oninput=renderSongs;$('genre').onchange=renderSongs;renderSongs();$('addTrack').onclick=()=>{let file=$('addFile').files[0],title=$('addTitle').value.trim(),artist=$('addArtist').value.trim();if(!file||!title||!artist){$('addStatus').textContent='Please enter title, artist, and choose an audio file.';return;}addSong(title,artist,$('addGenre').value,file);$('addStatus').textContent='✓ Added to station rotation!';$('addFile').value='';$('addTitle').value='';};async function startDevices(){if(!navigator.mediaDevices?.getUserMedia){throw Error('Camera and mic need HTTPS or localhost in a supported browser.')}if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({video:true,audio:micEnabled});$('camera').srcObject=stream;$('camera').classList.remove('hide');$('cameraPlaceholder').classList.add('hide');$('cameraBtn').textContent='Turn Camera Off';$('deviceStatus').textContent=micEnabled?'Camera and microphone preview active.':'Camera preview active; mic off.';}$('cameraBtn').onclick=async()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').srcObject=null;$('camera').classList.add('hide');$('cameraPlaceholder').classList.remove('hide');$('cameraBtn').textContent='Turn Camera On';$('deviceStatus').textContent='Devices are off.';}else try{await startDevices()}catch(e){$('deviceStatus').textContent=e.message;}};$('micBtn').onclick=async()=>{micEnabled=!micEnabled;$('micBtn').textContent=micEnabled?'🎤 Mic Enabled':'🎤 Enable Mic';if(stream)try{await startDevices()}catch(e){$('deviceStatus').textContent=e.message;}else $('deviceStatus').textContent=micEnabled?'Mic requested; turn on camera to preview.':'Devices are off.';};$('previewShow').onclick=()=>{$('showBanner').textContent='🎙️ '+$('showTitle').value+' — '+($('guestName').value?'Featuring '+$('guestName').value:'Solo host')+' (preview, not broadcasting)';};// IndexedDB keeps uploaded demo audio on this device, even after refresh.
 let db=null;
 function initDB(){return new Promise(resolve=>{if(!window.indexedDB){resolve();return;}let req=indexedDB.open('SirWoodburyStudioTwo',1);req.onupgradeneeded=()=>{let d=req.result;for(let name of ['tracks','pending'])if(!d.objectStoreNames.contains(name))d.createObjectStore(name,{keyPath:'id',autoIncrement:true});};req.onsuccess=()=>{db=req.result;resolve();};req.onerror=()=>resolve();});}
 function saveRecord(store,value){if(!db)return;try{db.transaction(store,'readwrite').objectStore(store).add(value);}catch(e){console.warn('Could not save locally',e);}}
@@ -255,7 +255,7 @@ account?.insertBefore(authBox,demoPanel||account.firstChild);
 const welcome=document.createElement('div');welcome.id='swr-auth-welcome';welcome.innerHTML='<h2>🎙️ Welcome to Sir Woodbury Radio</h2><p>Sign in or create a free account to listen, discover music, and join LIVE voting.</p>';account?.insertBefore(welcome,authBox);
 function swrApplyAuth(user){
  const ok=!!user;document.documentElement.classList.toggle('swr-authenticated',ok);if(!ok)document.documentElement.classList.remove('swr-can-submit');
- if(!ok){try{document.querySelectorAll('audio').forEach(a=>{a.pause();a.removeAttribute('src');a.load()})}catch(e){};try{tracks.splice(0,tracks.length);index=-1;renderSongs()}catch(e){};switchTab('home');}
+ if(!ok){try{document.querySelectorAll('audio').forEach(a=>{a.pause();a.removeAttribute('src');a.load()})}catch(e){};try{tracks.splice(0,tracks.length);index=-1;renderSongs()}catch(e){};if(!document.getElementById('account')?.classList.contains('active'))switchTab('home');}
 }
 window.swrApplyAuth=swrApplyAuth;
 
@@ -264,7 +264,38 @@ const say=t=>el('realAuthStatus').textContent=t;
 let client=null;
 try {
   if(!window.supabase?.createClient)throw Error('Supabase library did not load. Open the site with internet access.');
-  client=window.supabase.createClient(URL_BASE,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  client=(window.swrSharedSupabaseClient = window.supabase.createClient(URL_BASE,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}));
+  // Stage 5: coalesce identical concurrent profile reads only; no completed-result cache.
+  {
+    const pendingProfiles = new Map();
+    client.auth.onAuthStateChange(() => pendingProfiles.clear());
+    window.swrReadProfile = function(id, columns, mode) {
+      const key = JSON.stringify([id, columns, mode]);
+      if (pendingProfiles.has(key)) return pendingProfiles.get(key);
+      const query = client.from('profiles').select(columns).eq('id', id);
+      const request = Promise.resolve(mode === 'single' ? query.single() : query.maybeSingle());
+      const shared = request.finally(() => { if (pendingProfiles.get(key) === shared) pendingProfiles.delete(key); });
+      pendingProfiles.set(key, shared);
+      return shared;
+    };
+  }
+  // Stage 4: share concurrent server authentication checks, never cache completed results.
+  {
+    const originalGetUser = client.auth.getUser.bind(client.auth);
+    let pending = null;
+    let generation = 0;
+    client.auth.onAuthStateChange(() => { generation++; pending = null; });
+    client.auth.getUser = function(...args) {
+      if (args.length) return originalGetUser(...args);
+      if (pending) return pending;
+      const started = generation;
+      const request = Promise.resolve().then(() => originalGetUser());
+      const shared = request.finally(() => { if (generation === started && pending === shared) pending = null; });
+      pending = shared;
+      return shared;
+    };
+  }
+
 }catch(e){say('Connection unavailable: '+e.message);}
 async function showSession(session){
   if(!client)return;
@@ -280,13 +311,13 @@ async function showSession(session){
   el('realEmail').disabled=!!user;el('realPassword').disabled=!!user;
   if(!user){say('Not signed in.');return;}
   try{
-    const {data,error}=await client.from('profiles').select('role,admin_enabled').eq('id',user.id).maybeSingle();
+    const {data,error}=await window.swrReadProfile(user.id, 'role,admin_enabled', 'maybeSingle');
     if(error)throw error;
     let role=data?.role||'profile not assigned';
     document.documentElement.classList.toggle('swr-can-submit',['artist','owner'].includes(role));
     if(['artist','owner'].includes(role))artistTab.textContent='📤 Submit Music';
     if(!document.documentElement.classList.contains('swr-can-submit')&&document.getElementById('submit')?.classList.contains('active'))switchTab('account');
-    if(role==='listener'){
+    if(role==='listener' && el('account').classList.contains('active')){
       const result=await client.rpc('swr_artist_request');
       if(result.error){
         el('realArtistStatus').textContent='Artist requests unavailable: '+result.error.message;
@@ -328,10 +359,11 @@ if(client){
   artistQueue.innerHTML='<h2>Artist Access Requests</h2><button id="realArtistQueueRefresh" type="button">Refresh Requests</button><p id="realArtistQueueStatus" role="status"></p><div id="realArtistQueueList"></div>';
   document.getElementById('admin')?.prepend(artistQueue);
   async function refreshArtistQueue(){
+    if(!el('admin')?.classList.contains('active'))return;
     artistQueue.hidden=true;
     const {data:authData}=await client.auth.getUser();
     if(!authData?.user)return;
-    const {data:profile}=await client.from('profiles').select('role').eq('id',authData.user.id).maybeSingle();
+    const {data:profile}=await window.swrReadProfile(authData.user.id, 'role', 'maybeSingle');
     if(profile?.role!=='owner')return;
     artistQueue.hidden=false;
     const status=el('realArtistQueueStatus'),list=el('realArtistQueueList');
@@ -361,7 +393,7 @@ if(client){
     });
   }
   el('realArtistQueueRefresh').onclick=refreshArtistQueue;
-  document.querySelector('nav button[data-tab="admin"]')?.addEventListener('click',refreshArtistQueue);
+  document.addEventListener('swr-tab-changed',event=>{if(event.detail==='admin')refreshArtistQueue();});
   client.auth.onAuthStateChange(()=>setTimeout(refreshArtistQueue,0));
   refreshArtistQueue();
   el('realSignIn').onclick=async()=>{
@@ -391,6 +423,7 @@ if(client){
     el('realEmail').disabled=false;el('realPassword').disabled=false;
     await showSession(null);
   };
+  document.addEventListener('swr-tab-changed',event=>{if(event.detail==='account')client.auth.getSession().then(({data,error})=>error?say(error.message):showSession(data.session));});
   client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>showSession(session),0);});
   client.auth.getSession().then(({data,error})=>error?say(error.message):showSession(data.session));
 }
@@ -403,7 +436,7 @@ if(fav)fav.insertAdjacentHTML('beforebegin','<p class="muted">Favorites and Top 
 /* Real Supabase song submissions and owner moderation. */
 (()=>{
  const el=id=>document.getElementById(id);
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true}});
+ const db=window.swrSharedSupabaseClient;
  // Uses the same Supabase project and persisted authentication session.
  if(!db){el('submitStatus').textContent='Supabase library unavailable.';return;}
  const status=el('submitStatus');
@@ -512,7 +545,7 @@ if(fav)fav.insertAdjacentHTML('beforebegin','<p class="muted">Favorites and Top 
    status.textContent='Uploading MP3 to private R2 storage… please keep this page open.';
    const response=await fetch('https://sir-woodbury-uploads.mcr-brandonw.workers.dev/submit-song',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token},body:payload,cache:'no-store'});
    const message=await response.text();
-   status.textContent=message+' (HTTP '+response.status+')';
+   status.textContent=response.status===409 && message.startsWith('Five-song submission limit reached.') ? message : message+' (HTTP '+response.status+')';
    if(response.status===201)form.reset();
   }catch(err){status.textContent='Submission not confirmed: '+err.message+' Check the pending queue before retrying.';}
   finally{submitButton.disabled=false;}
@@ -608,7 +641,7 @@ if(fav)fav.insertAdjacentHTML('beforebegin','<p class="muted">Favorites and Top 
 <script>
 /* Approved catalog: Supabase is the only source for listener-facing tracks. */
 (()=>{
- const catalogClient=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw');
+ const catalogClient=window.swrSharedSupabaseClient;
  const message=document.createElement('p');message.className='muted';message.id='catalogStatus';
  document.getElementById('trackList').before(message);
  const studioNotice=document.createElement('p');studioNotice.className='notice';
@@ -718,8 +751,18 @@ if(fav)fav.insertAdjacentHTML('beforebegin','<p class="muted">Favorites and Top 
  message.parentElement.insertBefore(seasonal,message.nextSibling);
  // Keep the currently playing song uninterrupted while navigating tabs.
  // Catalog loads on startup; tab changes only render existing in-memory songs.
- catalogClient.auth.onAuthStateChange(()=>setTimeout(refreshCatalog,250));
- setTimeout(refreshCatalog,700);
+ // Refresh on initial load and actual account transitions, not repeated SIGNED_IN or token refresh events.
+ let catalogAccount;
+ let catalogTimer;
+ function scheduleCatalog(){clearTimeout(catalogTimer);catalogTimer=setTimeout(refreshCatalog,250);}
+ catalogClient.auth.onAuthStateChange((event,session)=>{
+  const account=session?.user?.id||null;
+  if(account===catalogAccount)return;
+  catalogAccount=account;
+  scheduleCatalog();
+ });
+ // Fallback for delayed initial auth notification.
+ setTimeout(()=>{if(catalogAccount===undefined){catalogAccount=null;scheduleCatalog();}},700);
 })();
 
 // DISCOVER V3: home -> genre -> artists -> songs; search directly across approved songs.
@@ -1148,7 +1191,7 @@ updatePlaybackUI();
  function showVoteTab(which, jump=true){const isTop=which==='top';topPanel.hidden=false;otherPanel.hidden=false;topTab.classList.toggle('active',isTop);otherTab.classList.toggle('active',!isTop);if(jump)(isTop?topPanel:otherPanel).scrollIntoView({behavior:'smooth',block:'start'});}
  topTab.onclick=()=>showVoteTab('top');otherTab.onclick=()=>showVoteTab('other');topPanel.hidden=false;otherPanel.hidden=false;
  const select=page.querySelector('#voteGenreSelect'),results=page.querySelector('#voteArtistResults'),top=page.querySelector('#voteTop20Results'),status=page.querySelector('#sharedVoteStatus');
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  let selected=null,chart=[],mine=new Set(),signedIn=false,listener=false,busy=false,loaded=false;
  const norm=x=>String(x||'').trim().toLocaleLowerCase();
  const id=t=>String(t.id||'');
@@ -1213,7 +1256,7 @@ updatePlaybackUI();
    const user=authResult.data?.user;
    signedIn=!!user;listener=false;mine=new Set();
    if(user){
-    const [profile,votes]=await Promise.all([db.from('profiles').select('role').eq('id',user.id).maybeSingle(),db.rpc('my_weekly_song_votes')]);
+    const [profile,votes]=await Promise.all([window.swrReadProfile(user.id, 'role', 'maybeSingle'),db.rpc('my_weekly_song_votes')]);
     if(profile.error)throw profile.error;if(votes.error)throw votes.error;
     listener=['listener','artist'].includes(profile.data?.role);
     mine=new Set((votes.data||[]).map(x=>String(x.song_id)));
@@ -1370,7 +1413,7 @@ updatePlaybackUI();
 /* Live review voting: server-side permission checks and one vote per song. */
 (()=>{
  const E=id=>document.getElementById(id), page=E('live');
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  let round=null, user=null, staff=false, myVote=null, busy=false, refreshing=false;
  const ownerTabs=['admin']; // LIVE is public; only Review is staff-only.
  const navButtons=ownerTabs.map(id=>document.querySelector('[data-tab="'+id+'"]'));
@@ -1390,7 +1433,7 @@ updatePlaybackUI();
    round=(r.data||[])[0]||null;user=u.data?.user||null;
    let verifiedStaff=staff;myVote=null;
    if(user){
-    const prof=await db.from('profiles').select('role,admin_enabled').eq('id',user.id).maybeSingle();
+    const prof=await window.swrReadProfile(user.id, 'role,admin_enabled', 'maybeSingle');
     if(!prof.error)verifiedStaff=prof.data?.role==='owner'||(prof.data?.role==='admin'&&prof.data?.admin_enabled===true);
     if(round){const vote=await db.rpc('live_my_vote',{p_round_id:round.id});if(vote.error)throw vote.error;myVote=vote.data||null;}
    }
@@ -1418,8 +1461,9 @@ updatePlaybackUI();
     publicTally.style.cssText='text-align:center;font-size:21px;font-weight:850;color:#fff;margin:16px 0';
     E('liveVoteMessage').before(publicTally);
    }
+   let counts=null;
    if(round){
-    const counts=await db.rpc('live_round_tally',{p_round_id:round.id});
+    counts=await db.rpc('live_round_tally',{p_round_id:round.id});
     const tallyRow=Array.isArray(counts.data)?counts.data[0]:counts.data;
     if(!counts.error&&tallyRow&&tallyRow.play_votes!=null&&tallyRow.away_votes!=null){
      publicTally.textContent='👍 PLAY IT: '+tallyRow.play_votes+'   •   👎 GO AWAY: '+tallyRow.away_votes;
@@ -1432,8 +1476,8 @@ updatePlaybackUI();
    if(staff){
     E('liveOpenVote').disabled=!round||open||busy;
     E('liveCloseVote').disabled=!round||!open||busy;
-    const tally=await db.rpc('live_round_tally',{p_round_id:round?.id||null});
-    if(!tally.error&&tally.data?.length){const x=tally.data[0];E('liveDJTally').textContent='PLAY IT: '+x.play_votes+'  •  GO AWAY: '+x.away_votes;}
+    const tally=counts;
+    if(tally&&!tally.error&&tally.data?.length){const x=tally.data[0];E('liveDJTally').textContent='PLAY IT: '+x.play_votes+'  •  GO AWAY: '+x.away_votes;}
     else E('liveDJTally').textContent='No live votes to display.';
    }
   }catch(e){say('Live voting temporarily unavailable: '+e.message);E('livePlay').disabled=true;E('liveAway').disabled=true;}
@@ -1446,10 +1490,10 @@ updatePlaybackUI();
  E('radioLivePlay').onclick=()=>cast('play');E('radioLiveAway').onclick=()=>cast('away');
  E('liveStageSong').onclick=()=>dj('stage');E('liveOpenVote').onclick=()=>dj('open');E('liveCloseVote').onclick=()=>dj('closed');
  document.querySelector('[data-tab="live"]').addEventListener('click',()=>{refresh().then(listSongs)});
- if(db)db.auth.onAuthStateChange(()=>setTimeout(()=>refresh().then(listSongs),150));
- setInterval(()=>{if(staff&&page.classList.contains('active'))listSongs();},10000);
+ if(db)db.auth.onAuthStateChange(()=>setTimeout(()=>{if(page.classList.contains('active'))refresh().then(listSongs);},150));
+ setInterval(()=>{if(staff&&page.classList.contains('active')&&!document.hidden)listSongs();},60000);
  setInterval(()=>{if(page.classList.contains('active')&&!document.hidden)refresh()},3000);
- refresh();
+ if(page.classList.contains('active'))refresh();
 })();
 </script>
 <style>nav button[hidden], #liveDJPanel[hidden]{display:none!important} body:not(.swr-review-staff) nav button[data-tab="admin"], body:not(.swr-studio-staff) nav button[data-tab="studio"]{display:none!important}</style>
@@ -1477,7 +1521,7 @@ nav button[data-tab="studio"][hidden]{display:none!important}
  toggle.checked=localStorage.getItem('sw-guest-camera-preference')==='on';
  toggle.onchange=()=>localStorage.setItem('sw-guest-camera-preference',toggle.checked?'on':'off');
  let owner=false, checking=false;
- const client=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true}});
+ const client=window.swrSharedSupabaseClient;
  const originalSwitch=switchTab;
  switchTab=function(id){if(id==='studio'&&!owner){originalSwitch('radio');return;}originalSwitch(id)};
  async function check(){
@@ -1487,7 +1531,7 @@ nav button[data-tab="studio"][hidden]{display:none!important}
    const {data,error:authError}=await client.auth.getUser();
    if(authError)throw authError;
    let verifiedOwner=false;
-   if(data?.user){const {data:profile,error}=await client.from('profiles').select('role,admin_enabled').eq('id',data.user.id).maybeSingle();
+   if(data?.user){const {data:profile,error}=await window.swrReadProfile(data.user.id, 'role,admin_enabled', 'maybeSingle');
     if(error)throw error;
     verifiedOwner=profile?.role==='owner'||(profile?.role==='admin'&&profile?.admin_enabled===true);
    }
@@ -1501,7 +1545,7 @@ nav button[data-tab="studio"][hidden]{display:none!important}
   finally{checking=false;}
  }
  client?.auth.onAuthStateChange(()=>setTimeout(check,250));
- setTimeout(check,350);setInterval(check,15000);
+ setTimeout(check,350);setInterval(()=>{if(!document.hidden&&document.documentElement.classList.contains("swr-authenticated"))check();},60000);
 })();
 </script>
 
@@ -1661,7 +1705,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
  E('swrClose').onclick=()=>{E('liveCloseVote')?.click();status.textContent='Closing voting through Supabase…';};
  E('swrNextSong').onclick=()=>{E('liveCloseVote')?.click();status.textContent='Voting close requested. Choose the next pending song below and press Stage Song. Voting stays closed until you open it.';E('liveDJSelect')?.focus();};
  // The owner sees the verified server state, not a simulated button state.
- const monitorClient=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const monitorClient=window.swrSharedSupabaseClient;
  let checking=false;
  async function updateMonitors(){
   if(panel.hidden||checking)return;
@@ -1710,10 +1754,10 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
 (()=>{
  const byId=id=>document.getElementById(id);
  const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  let request=0;
  async function renderHome(){
-  const list=byId('homeTop20');if(!list)return;
+  const list=byId('homeTop20');if(!list||!byId('home')?.classList.contains('active'))return;
   const ticket=++request;
   byId('homeChartWeek').textContent='WEEK '+(typeof weekKey==='function'?weekKey():'CURRENT');
   list.innerHTML='<p class="muted">Loading shared chart…</p>';
@@ -1780,7 +1824,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
  mute.onclick=()=>{listenerMuted=!listenerMuted;$('swrRemoteAudio').querySelectorAll('audio').forEach(a=>a.muted=listenerMuted);mute.textContent=listenerMuted?'🔊 Unmute LIVE':'🔇 Mute LIVE';if(listenerMuted){soundButton.hidden=true;status.textContent='LIVE — muted.';}else enableSound();};
  const status=$('swrBroadcastStatus'), start=$('swrBroadcastStart'),stop=$('swrBroadcastStop'),listen=$('swrBroadcastListen'),leave=$('swrBroadcastLeave');
  const BASE='https://cfxlqceaenqhmeuocquw.supabase.co', KEY='sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw';
- const db=window.supabase?.createClient(BASE,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  let room=null, host=false, busy=false, autoListener=false, broadcastDetected=false, manuallyLeft=false, listenerConnectedAt=0, lastReconnectAt=0;
  // LIVE DJ metadata travels through LiveKit, alongside the existing audio stream.
  let liveTrackInfo=null;
@@ -1893,7 +1937,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
  }
 
  function ui(){start.hidden=!host||!!room;stop.hidden=!host||!room;listen.hidden=host||(!!room&&!manuallyLeft);leave.hidden=host||!room||manuallyLeft;mute.hidden=host||!room||manuallyLeft;hideOwnerControls();updateLiveNav();}
- async function refreshRole(){try{const {data:{user}}=await db.auth.getUser();if(!user){host=false;await disconnect();ui();return;}const {data,error}=await db.from('profiles').select('role,admin_enabled').eq('id',user.id).maybeSingle();if(error)throw error;host=data?.role==='owner'||(data?.role==='admin'&&data?.admin_enabled===true);ui();if(!host&&!room&&!busy&&!manuallyLeft)connect(false);}catch(e){host=false;ui();status.textContent='Account check: '+e.message;}}
+ async function refreshRole(){try{const {data:{user}}=await db.auth.getUser();if(!user){host=false;await disconnect();ui();return;}const {data,error}=await window.swrReadProfile(user.id, 'role,admin_enabled', 'maybeSingle');if(error)throw error;host=data?.role==='owner'||(data?.role==='admin'&&data?.admin_enabled===true);ui();if(!host&&!room&&!busy&&!manuallyLeft)connect(false);}catch(e){host=false;ui();status.textContent='Account check: '+e.message;}}
  async function disconnect(message='Disconnected from LIVE audio.'){if(host){broadcastDetected=false;document.documentElement.classList.remove('swr-broadcast-active');}if(room){const old=room;room=null;await old.disconnect();} await releaseMixer();$('swrRemoteAudio').replaceChildren();soundButton.hidden=true;status.textContent=message;ui();}
  async function connect(asHost){
   if(busy||room)return;busy=true;status.textContent='Connecting to LIVE audio…';
@@ -2110,7 +2154,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
  chat.innerHTML='<h2>💬 LIVE Group Chat</h2><p class="muted">Chat with Sir Woodbury and everyone tuned in.</p><div id="swrChatMessages" role="log" aria-live="polite">Sign in to join the conversation.</div><form id="swrChatForm"><input id="swrChatInput" maxlength="500" placeholder="Message the LIVE room…" aria-label="Chat message" required><button class="primary" type="submit">Send</button></form><p class="muted" id="swrChatStatus" role="status"></p>';
  live.append(chat);const stationFooter=document.createElement('p');stationFooter.id='swrLiveStationWording';stationFooter.className='muted';stationFooter.textContent='Sir Woodbury Radio • Independent Music • No Boundaries';live.append(stationFooter);
  const messages=document.getElementById('swrChatMessages'),form=document.getElementById('swrChatForm'),input=document.getElementById('swrChatInput'),status=document.getElementById('swrChatStatus');
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  let lastFingerprint='',loading=false,joinedAt=null,wasLive=false;
  async function refresh(){
   const isLive=document.documentElement.classList.contains('swr-broadcast-active');
@@ -2186,7 +2230,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
  // The owner panel is in the same LIVE owner menu; never displayed to listeners.
  const broadcastControls=el('swrBroadcastBox');
  if(broadcastControls)broadcastControls.appendChild(owner);else live.insertBefore(owner,viewer);
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  let state=null,user=null,isOwner=false,myVote=null,loading=false,firstLoad=true,hasBackend=true;
  const note=(id,t)=>{el(id).textContent=t;};
  const rpc=async(name,args={})=>{if(!db)throw Error('Supabase is unavailable.');const {data,error}=await db.rpc(name,args);if(error)throw error;return data;};
@@ -2212,7 +2256,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
   try{
    const {data:{user:u}}=await db.auth.getUser();user=u||null;
    if(!user){state=null;isOwner=false;myVote=null;render();return;}
-   const {data:profile,error:pe}=await db.from('profiles').select('role,admin_enabled').eq('id',user.id).maybeSingle();if(pe)throw pe;
+   const {data:profile,error:pe}=await window.swrReadProfile(user.id, 'role,admin_enabled', 'maybeSingle');if(pe)throw pe;
    isOwner=profile?.role==='owner'||(profile?.role==='admin'&&profile.admin_enabled===true);
    const result=await rpc('swr_battle_status');
    if(!result)throw Error('Battle Mode database setup is required.');
@@ -2248,9 +2292,9 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
   try{await rpc('swr_battle_cast_vote',{p_round_id:state.round_id,p_choice:n});myVote=n;await refresh();}
   catch(e){note('swrBattleMessage','Vote not accepted: '+e.message);await refresh();}
  };
- db?.auth.onAuthStateChange(()=>{firstLoad=true;setTimeout(refresh,100);});
+ db?.auth.onAuthStateChange(()=>{firstLoad=true;setTimeout(()=>{if(live.classList.contains('active'))refresh();},100);});
  // Polling means all connected viewers update without page reload; no extra realtime configuration needed.
- setInterval(()=>{if(!document.hidden&&el('live')?.classList.contains('active'))refresh()},3000);setTimeout(refresh,500);
+ setInterval(()=>{if(!document.hidden&&el('live')?.classList.contains('active'))refresh()},3000);setTimeout(()=>{if(live.classList.contains('active'))refresh();},500);
 })();
 </script>
 <style id="swr-owner-console-style">
@@ -2302,7 +2346,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
  const playOn=E('swrPlayModeOn'),playOff=E('swrPlayModeOff');
  const voteOn=E('swrVotingOn'),voteOff=E('swrVotingOff');
  const status=E('swrVotingModeStatus');
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  let playMode=false;
  let battle=null,round=null,staff=false,working=false,noticeUntil=0;
  const mark=(yes,no,enabled)=>{yes.setAttribute('aria-pressed',String(!!enabled));no.setAttribute('aria-pressed',String(!enabled));};
@@ -2310,7 +2354,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
   if(working||!db)return;
   try{
    const {data:auth}=await db.auth.getUser();if(!auth?.user){staff=false;consolePanel.hidden=true;return;}
-   const {data:profile}=await db.from('profiles').select('role,admin_enabled').eq('id',auth.user.id).maybeSingle();
+   const {data:profile}=await window.swrReadProfile(auth.user.id, 'role,admin_enabled', 'maybeSingle');
    staff=profile?.role==='owner'||(profile?.role==='admin'&&profile.admin_enabled===true);
    consolePanel.hidden=!staff;if(!staff)return;
    const [b,r,m]=await Promise.all([db.rpc('swr_battle_status'),db.rpc('live_current_round'),db.rpc('swr_review_mode_status')]);
@@ -2377,11 +2421,11 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
    if(viewer)viewer.hidden=!(m.data===true)||!!battleState?.enabled;
   }catch(e){console.warn('Review mode status:',e);}
  }
- setInterval(()=>{if(!document.hidden&&E('live')?.classList.contains('active'))refreshListenerReview()},3000);setTimeout(refreshListenerReview,350);
+ setInterval(()=>{if(!document.hidden&&E('live')?.classList.contains('active'))refreshListenerReview()},3000);setTimeout(()=>{if(live.classList.contains('active'))refreshListenerReview();},350);
  // Battle commands are async, so the next poll verifies the server-confirmed state.
  setInterval(()=>{if(!document.hidden&&E('live')?.classList.contains('active'))refresh()},3000);
- db?.auth.onAuthStateChange(()=>setTimeout(refresh,400));
- setTimeout(refresh,800);
+ db?.auth.onAuthStateChange(()=>setTimeout(()=>{if(live.classList.contains('active'))refresh();},400));
+ setTimeout(()=>{if(live.classList.contains('active'))refresh();},800);
 })();
 </script>
 
@@ -2391,7 +2435,7 @@ nav.swr-player-locked button{opacity:.42!important;cursor:not-allowed!important;
  'use strict';
  const audio=document.getElementById('player');
  if(!audio)return;
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true}});
+ const db=window.swrSharedSupabaseClient;
  if(!db)return;
  let pendingSelection=0, eligible=false, selectedSongId=null;
  let heard=0, previousTime=null, previousWall=null, attempted=false, token=0;
@@ -2589,7 +2633,7 @@ html.swr-authenticated.swr-is-owner:has(#live.active) #swrAdManagerBtn{display:b
  const bar=$('swrFixedMicBar');if(!bar)return;
  const toggle=document.createElement('button');toggle.id='swrAdManagerBtn';toggle.type='button';toggle.textContent='📢 ADS';bar.appendChild(toggle);
  const panel=$('swrAdManagerPanel');
- const client=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true}});
+ const client=window.swrSharedSupabaseClient;
  const owner=()=>document.documentElement.classList.contains('swr-is-owner')&&document.documentElement.classList.contains('swr-authenticated');
  const feedback=msg=>$('swrAdFeedback').textContent=msg;
  let ads=[];const adAudio=new Audio();adAudio.preload='none';
@@ -2663,7 +2707,7 @@ html.swr-authenticated.swr-is-owner:has(#live.active) #swrAdManagerBtn{display:b
  'use strict';
  const radio=document.getElementById('player');
  if(!radio||!window.supabase?.createClient)return;
- const client=window.supabase.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true}});
+ const client=window.swrSharedSupabaseClient;
  const commercial=new Audio();
  commercial.preload='auto';
  // Station commercials follow the same local mute and volume as radio music.
@@ -2835,13 +2879,13 @@ html.swr-authenticated.swr-is-owner:has(#live.active) #swrAdManagerBtn{display:b
  const panel=document.createElement('div');panel.className='panel';panel.id='swrOwnerGenres';panel.hidden=true;
  panel.innerHTML='<h2>🎼 Manage Approved Songs</h2><p class="muted">Owner only. Save genres or remove songs from public rotation. Removed audio is kept for recovery.</p><button id="swrRefreshGenres" type="button">↻ Load Approved Songs</button><p id="swrGenreManageStatus" class="muted"></p><label for="swrGenreSearch">Search by song title or artist</label><input id="swrGenreSearch" type="search" placeholder="Type to find an approved song"><select id="swrGenreMatch" aria-label="Choose a matching song" hidden></select><div id="swrGenreManageList"></div>';
  admin.append(panel);
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true}});
+ const db=window.swrSharedSupabaseClient;
  let owner=false;
  async function verifyOwner(){
    owner=false;panel.hidden=true;
    if(!db)return false;
    const {data:{user},error}=await db.auth.getUser();if(error||!user)return false;
-   const {data,error:profileError}=await db.from('profiles').select('role').eq('id',user.id).maybeSingle();
+   const {data,error:profileError}=await window.swrReadProfile(user.id, 'role', 'maybeSingle');
    owner=!profileError&&data?.role==='owner';panel.hidden=!owner;return owner;
  }
  let approvedSongs=[];
@@ -2924,7 +2968,7 @@ html.swr-authenticated.swr-is-owner:has(#live.active) #swrAdManagerBtn{display:b
 <script id="swr-spotlight-rotation-test">
 (()=>{
  const $=id=>document.getElementById(id);
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  if(!db)return;
  const panel=document.createElement('div');panel.className='panel';panel.id='swrSpotlightEditor';panel.hidden=true;
  panel.innerHTML='<h2>🌟 Artist Spotlight — DJ Editor</h2><p class="muted">Add promotions for 7 days. Active promotions shuffle every 15 seconds, without repeating until all have shown.</p><label for="swrSpotHeadline">Promotion headline</label><input id="swrSpotHeadline" maxlength="120" placeholder="Artist or business name"><label for="swrSpotMessage">Promotion message</label><textarea id="swrSpotMessage" rows="4" maxlength="1500" placeholder="Tell listeners what you want featured"></textarea><div class="row" style="margin-top:12px"><button type="button" class="primary" id="swrSpotSave">Add 7-Day Promotion</button></div><p class="muted" id="swrSpotStatus" role="status"></p><h3>Active promotions</h3><div id="swrSpotActive"></div>';
@@ -2943,7 +2987,7 @@ html.swr-authenticated.swr-is-owner:has(#live.active) #swrAdManagerBtn{display:b
   active.forEach(p=>{const line=document.createElement('div');line.className='track';const info=document.createElement('div');info.className='grow';const name=document.createElement('strong');name.textContent=p.headline;const until=document.createElement('small');until.textContent='Expires '+new Date(p.expires_at).toLocaleString();info.append(name,until);const del=document.createElement('button');del.textContent='Remove';del.onclick=async()=>{if(!confirm('Remove '+p.headline+'?'))return;del.disabled=true;const {error}=await db.from('station_spotlight_promotions').delete().eq('id',p.id);status.textContent=error?'Remove failed: '+error.message:'✓ Promotion removed.';await refresh();};line.append(info,del);box.append(line);});
  }
  async function refresh(){const {data,error}=await db.from('station_spotlight_promotions').select('id,headline,message,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:true});if(error){status.textContent='Load failed: '+error.message;return;}const next=data||[];const oldIds=promos.map(p=>p.id).sort().join(',');const newIds=next.map(p=>p.id).sort().join(',');const changed=oldIds!==newIds;promos=next;if(changed){const valid=new Set(next.map(p=>p.id));queue=queue.filter(id=>valid.has(id));if(!valid.has(currentId))currentId=null;if(!next.length||currentId===null)draw();}if(owner)list();}
- async function checkOwner(){const {data:{user}}=await db.auth.getUser();if(!user){owner=false;panel.hidden=true;return;}const {data}=await db.from('profiles').select('role').eq('id',user.id).maybeSingle();owner=data?.role==='owner';panel.hidden=!owner;if(owner)list();}
+ async function checkOwner(){const {data:{user}}=await db.auth.getUser();if(!user){owner=false;panel.hidden=true;return;}const {data}=await window.swrReadProfile(user.id, 'role', 'maybeSingle');owner=data?.role==='owner';panel.hidden=!owner;if(owner)list();}
  $('swrSpotSave').onclick=async()=>{if(!owner){status.textContent='Owner sign-in required.';return;}const h=headline.value.trim(),m=message.value.trim();if(!h){status.textContent='Enter a promotion headline.';return;}status.textContent='Saving…';const {error}=await db.from('station_spotlight_promotions').insert({headline:h,message:m});if(error){status.textContent='Save failed: '+error.message;return;}headline.value='';message.value='';status.textContent='✓ Promotion added for 7 days.';await refresh();};
  document.querySelector('nav [data-tab="admin"]')?.addEventListener('click',()=>setTimeout(checkOwner,100));
  document.querySelector('nav [data-tab="home"]')?.addEventListener('click',()=>setTimeout(refresh,100));
@@ -3028,7 +3072,7 @@ box.innerHTML='<div id="swrCodeOwner"><h2>🔑 Artist backstage code</h2><label 
 E('swrBroadcastBox').prepend(box);
 function positionCode(){const owner=document.documentElement.classList.contains('swr-is-owner');const target=owner?E('swrMusicDock'):E('swrBroadcastBox');if(target&&box.parentNode!==target)target.prepend(box);}
 new MutationObserver(positionCode).observe(document.documentElement,{attributes:true,attributeFilter:['class']});positionCode();
-const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+const db=window.swrSharedSupabaseClient;
 let hostRoom=null,artist=null,running=false,pollBusy=false,answered=false;const handled=new Map();
 const studio=()=>window.swrBackstageStudio?.();
 const say=t=>E('swrCodeStatus').textContent=t;
@@ -3121,7 +3165,7 @@ html.swr-is-owner #swrViewerToolbar{display:none}
 </script>
 <script id="swr-manage-users-stage1">
 (()=>{
- const db=window.supabase?.createClient('https://cfxlqceaenqhmeuocquw.supabase.co','sb_publishable_mFDz3l0ZHzTBX-dZ4JSrSg_qh6RIStw',{auth:{persistSession:true,autoRefreshToken:true}});
+ const db=window.swrSharedSupabaseClient;
  const E=id=>document.getElementById(id), panel=E('manageUsers'), list=E('swrUsersList'), status=E('swrUsersStatus'), prev=E('swrUsersPrev'), next=E('swrUsersNext');
  let users=[],page=1,serial=0,changing=false;
  const allowed=()=>document.documentElement.classList.contains('swr-authenticated')&&document.documentElement.classList.contains('swr-is-owner');
