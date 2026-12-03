@@ -1490,7 +1490,19 @@ updatePlaybackUI();
  E('radioLivePlay').onclick=()=>cast('play');E('radioLiveAway').onclick=()=>cast('away');
  E('liveStageSong').onclick=()=>dj('stage');E('liveOpenVote').onclick=()=>dj('open');E('liveCloseVote').onclick=()=>dj('closed');
  document.querySelector('[data-tab="live"]').addEventListener('click',()=>{refresh().then(listSongs)});
- if(db)db.auth.onAuthStateChange(()=>setTimeout(()=>{if(page.classList.contains('active'))refresh().then(listSongs);},150));
+ async function checkReviewPermission(){
+  if(!db)return;
+  try{
+   const {data,error}=await db.auth.getUser();
+   if(error||!data?.user){staff=false;syncOwnerNav();return;}
+   const prof=await window.swrReadProfile(data.user.id,'role,admin_enabled','maybeSingle');
+   staff=!prof.error&&(prof.data?.role==='owner'||(prof.data?.role==='admin'&&prof.data?.admin_enabled===true));
+   syncOwnerNav();
+  }catch(e){staff=false;syncOwnerNav();}
+ }
+ if(db)db.auth.onAuthStateChange(()=>setTimeout(()=>{checkReviewPermission();if(page.classList.contains('active'))refresh().then(listSongs);},150));
+ setTimeout(checkReviewPermission,350);
+ setInterval(()=>{if(!document.hidden)checkReviewPermission();},60000);
  setInterval(()=>{if(staff&&page.classList.contains('active')&&!document.hidden)listSongs();},60000);
  setInterval(()=>{if(page.classList.contains('active')&&!document.hidden)refresh()},3000);
  if(page.classList.contains('active'))refresh();
